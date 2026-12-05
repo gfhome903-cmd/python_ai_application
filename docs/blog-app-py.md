@@ -50,7 +50,7 @@ from dotenv import load_dotenv
 from google.genai import errors as genai_errors
 
 from writer import history
-from writer.llm import DEFAULT_MODEL, FALLBACK_MODELS, list_text_models, stream_reply
+from writer.llm import DEFAULT_MODEL, FREE_MODELS, list_text_models, stream_reply
 from writer.tools import TOOLS, TOOLS_BY_ID, Tool
 
 load_dotenv()
@@ -122,14 +122,14 @@ def load_entry(entry_id: str) -> None:
 def available_models(api_key: str) -> list[str]:
     try:
         models = list_text_models(api_key)
-    except Exception:  # キー不正・通信エラー時は固定リストで代用
+    except Exception:  # キー不正・通信エラー時は無料モデルの一覧で代用
         models = []
-    return models or FALLBACK_MODELS
+    return models or FREE_MODELS
 ```
 
-使える Gemini モデルの一覧は API から取得します。ただし、再実行のたびに API を呼ぶと遅くなるので、`@st.cache_data(ttl=3600)` で1時間ぶんの結果を使い回します。
+使える Gemini モデルの一覧は API から取得し、無料枠で使えるモデル（`FREE_MODELS`）だけに絞ります。ただし、再実行のたびに API を呼ぶと遅くなるので、`@st.cache_data(ttl=3600)` で1時間ぶんの結果を使い回します。
 
-キーが間違っていたり通信に失敗したりしたときは、あらかじめ用意した `FALLBACK_MODELS` を返します。モデル一覧が取れないだけで画面全体がエラーにならないようにするためです。
+キーが間違っていたり通信に失敗したりしたときは、無料モデルの一覧 `FREE_MODELS` をそのまま返します。モデル一覧が取れないだけで画面全体がエラーにならないようにするためです。
 
 ## 5. サイドバー：ツール選択・API キー・モデル設定・履歴
 

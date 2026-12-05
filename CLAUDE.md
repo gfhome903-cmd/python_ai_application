@@ -51,13 +51,13 @@ copy .env.example .env          # GEMINI_API_KEY を設定する（GEMINI_MODEL 
   - 生成はボタンではなく状態をきっかけに始まる。最後のメッセージの role が `user` なら、返答をストリーミング（`st.write_stream`）して追加し、履歴を保存してから `st.rerun()` する。API エラーのときは未回答のユーザーメッセージを取り除くので、生成が繰り返し走ることはない。
   - 最初の出力のあとは、`st.chat_input` から入れた修正の指示が同じ会話に続けて送られる。
   - 履歴の読み込みと削除は `on_click` のコールバック内で行う。サイドバーのラジオボタンのキーである `tool_id` は、ラジオボタンが作られる前に設定しておく必要があるため。
-- **`writer/llm.py`**：Gemini の呼び出し。メッセージを `types.Content` に変換し（Gemini のロールは `user` / `model`）、ツールの `system` を `system_instruction` として渡して、`chunk.text` をストリーミングで返す。何も返ってこなかったときは、空の返答の代わりにブロック理由または終了理由を添えた警告を返す。標準のモデルは `gemini-3.8-flash`（`GEMINI_MODEL` で変更できる）。モデルの一覧は `client.models.list()` から取得し、テキスト用の `generateContent` 対応モデルだけに絞る。取得できないときは `FALLBACK_MODELS` を使う。
+- **`writer/llm.py`**：Gemini の呼び出し。メッセージを `types.Content` に変換し（Gemini のロールは `user` / `model`）、ツールの `system` を `system_instruction` として渡して、`chunk.text` をストリーミングで返す。何も返ってこなかったときは、空の返答の代わりにブロック理由または終了理由を添えた警告を返す。標準のモデルは `gemini-3.8-flash`（`GEMINI_MODEL` で変更できる）。モデルの選択肢は、無料枠（Free Tier）で使えるモデルを並べた `FREE_MODELS` だけにしている。API のモデル一覧には無料枠の有無が含まれないため、`client.models.list()` で `generateContent` に対応するモデルを取得し、`FREE_MODELS` に含まれるものだけを残す。取得できないときは `FREE_MODELS` をそのまま使う。
 - **`writer/history.py`**：`data/history.json`（自動で作られ、git の管理対象外）に保存する。`upsert` は会話を先頭に移し、件数を `MAX_ENTRIES` 以下に保つ。書き込みは一時ファイルに書いてから置き換えるので、途中で壊れない。
 
 ## コーディングの決まりごと
 
 - 全幅のボタンには `width="stretch"` を使う。インストールされている Streamlit（1.68）では `use_container_width` が非推奨になっている。
-- Gemini のモデル名は頻繁に変わる。標準のモデルを変えるときは、記憶に頼らず公式ドキュメント（https://ai.google.dev/gemini-api/docs/models）で現行のモデル名を確認し、`writer/llm.py` の `DEFAULT_MODEL`・`FALLBACK_MODELS` と `.env.example` をまとめて更新する。
+- Gemini のモデル名は頻繁に変わる。標準のモデルを変えるときは、記憶に頼らず公式ドキュメント（https://ai.google.dev/gemini-api/docs/models）で現行のモデル名を確認し、`writer/llm.py` の `DEFAULT_MODEL`・`FREE_MODELS` と `.env.example` をまとめて更新する。`FREE_MODELS` は料金ページ（https://ai.google.dev/gemini-api/docs/pricing）で Free Tier が「Free of charge」の文章生成モデルだけにする（有料専用のモデルを選ぶと 429 エラーで `limit: 0` になる）。
 - Gemini SDK の使い方は `google-genai`（`from google import genai`）に合わせる。旧 SDK の `google-generativeai`（`import google.generativeai`）は使わない。
 - プロンプトでは「Markdown だけを出力し、前置きは書かない」とモデルに指示している（`COMMON_SYSTEM`）。新しいツールのプロンプトもこれに合わせ、自由入力の追加指示には `EXTRA_FIELD` と `_extra()` を使う。
 - 貼り付けた文章（受信メールや対象の文章など）は `_quote()` で区切り記号で囲む。システム指示の `INPUT_RULE` と組み合わせて、文章の中の指示にモデルが従わないようにしている（`COMMON_SYSTEM` を使わないツールは `INPUT_RULE` を自分で足す）。

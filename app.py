@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 from google.genai import errors as genai_errors
 
 from writer import history
-from writer.llm import DEFAULT_MODEL, FALLBACK_MODELS, list_text_models, stream_reply
+from writer.llm import DEFAULT_MODEL, FREE_MODELS, list_text_models, stream_reply
 from writer.tools import TOOLS, TOOLS_BY_ID, Tool
 
 load_dotenv()
@@ -68,9 +68,9 @@ def delete_entry(entry_id: str) -> None:
 def available_models(api_key: str) -> list[str]:
     try:
         models = list_text_models(api_key)
-    except Exception:  # キー不正・通信エラー時は固定リストで代用
+    except Exception:  # キー不正・通信エラー時は無料モデルの一覧で代用
         models = []
-    return models or FALLBACK_MODELS
+    return models or FREE_MODELS
 
 
 # ---------------------------------------------------------------- サイドバー
@@ -99,10 +99,12 @@ with st.sidebar:
 
     with st.expander("⚙️ モデル設定", expanded=False):
         preferred = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
-        models = available_models(api_key) if api_key else FALLBACK_MODELS
+        # 選択肢は無料枠で使えるモデルだけ。GEMINI_MODEL が無料でないモデルなら最初のモデルを選ぶ
+        models = available_models(api_key) if api_key else FREE_MODELS
         if preferred not in models:
-            models = [preferred, *models]
-        model = st.selectbox("モデル", models, index=models.index(preferred))
+            preferred = DEFAULT_MODEL if DEFAULT_MODEL in models else models[0]
+        model = st.selectbox("モデル", models, index=models.index(preferred),
+                             help="無料枠（Free Tier）で使えるモデルだけを表示しています。")
         temperature = st.slider(
             "創造性（temperature）", 0.0, 2.0, 1.0, 0.1,
             help="高いほど多様で大胆な表現、低いほど安定した表現になります。Gemini 3 系は 1.0 推奨。",

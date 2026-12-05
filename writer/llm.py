@@ -8,12 +8,18 @@ from google import genai
 from google.genai import types
 
 DEFAULT_MODEL = "gemini-3.8-flash"
-# API からモデル一覧が取れなかったときの候補
-FALLBACK_MODELS = [
+# 無料枠（Free Tier）で使える文章生成モデル。おすすめ順に並べている。
+# 出典: https://ai.google.dev/gemini-api/docs/pricing （2026-12-05 に確認）
+# API のモデル一覧には無料枠の有無が含まれないため、この一覧で絞り込む。
+# 料金ページで「Free Tier: Free of charge」のモデルが変わったら、ここを更新する。
+FREE_MODELS = [
     "gemini-3.8-flash",
-    "gemini-3.7-flash",
+    "gemini-4-hydrogen",
+    "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
-    "gemini-flash-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite",
 ]
 
 
@@ -22,16 +28,13 @@ def make_client(api_key: str) -> genai.Client:
 
 
 def list_text_models(api_key: str) -> list[str]:
-    """generateContent に対応した Gemini モデル名の一覧（"models/" は除く）。"""
+    """無料枠で使えるモデルのうち、この API キーで generateContent が使えるものを FREE_MODELS の順で返す。"""
     client = make_client(api_key)
-    names = []
+    available = set()
     for m in client.models.list():
-        actions = m.supported_actions or []
-        name = (m.name or "").removeprefix("models/")
-        if "generateContent" in actions and name.startswith("gemini") and "image" not in name \
-                and "tts" not in name and "embedding" not in name:
-            names.append(name)
-    return sorted(set(names), reverse=True)
+        if "generateContent" in (m.supported_actions or []):
+            available.add((m.name or "").removeprefix("models/"))
+    return [name for name in FREE_MODELS if name in available]
 
 
 def to_contents(messages: list[dict]) -> list[types.Content]:
